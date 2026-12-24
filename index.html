@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KarachiPulse — Live Flood & Rain Alert Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="bg-glow"></div>
+
+  <header class="navbar">
+    <div class="container nav-content">
+      <div class="brand">
+        <div class="brand-dot"></div>
+        <div>
+          <h1>KarachiPulse</h1>
+          <p class="subtitle">Crowdsourced Flood & Safe Route Monitor</p>
+        </div>
+      </div>
+      <div class="nav-actions">
+        <button id="openAdminBtn" class="btn-admin">Admin Panel</button>
+        <button id="resetDemoBtn" class="btn-ghost" title="Reset all data for demo">Reset Demo</button>
+        <button id="openModalBtn" class="btn-primary">+ Submit Report</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Top Stats Bar -->
+    <section class="stats-grid">
+      <div class="stat-card">
+        <span class="stat-label">Areas Monitored</span>
+        <span class="stat-value mono" id="statTotal">0</span>
+      </div>
+      <div class="stat-card safe">
+        <span class="stat-label">Safe Zones</span>
+        <span class="stat-value mono" id="statSafe">0</span>
+      </div>
+      <div class="stat-card caution">
+        <span class="stat-label">Verifying (1–2 Verified)</span>
+        <span class="stat-value mono" id="statCaution">0</span>
+      </div>
+      <div class="stat-card alert">
+        <span class="stat-label">High Alerts (3+ Verified)</span>
+        <span class="stat-value mono" id="statAlert">0</span>
+      </div>
+    </section>
+
+    <!-- Search & Filter Bar -->
+    <section class="controls-bar">
+      <div class="search-wrap">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="8"></circle>
+          <path d="m21 21-4.3-4.3"></path>
+        </svg>
+        <input type="text" id="searchInput" placeholder="Search Karachi area (e.g. Shahrah-e-Faisal, Gulshan)..." />
+      </div>
+
+      <div class="filter-group" id="filterGroup">
+        <button class="filter-btn active" data-filter="all">All</button>
+        <button class="filter-btn" data-filter="alert">High Alert</button>
+        <button class="filter-btn" data-filter="caution">Verifying</button>
+        <button class="filter-btn" data-filter="safe">Safe</button>
+      </div>
+    </section>
+
+    <!-- Info Strip -->
+    <div class="info-strip">
+      <span class="info-badge">Verification Rule</span>
+      New reports start as <strong>PENDING</strong> until approved by Admin. 1–2 verified reports show <strong>VERIFYING</strong>, and <strong>3+ verified reports</strong> trigger <strong>HIGH ALERT</strong>. All data is saved locally in your browser (<code>localStorage</code>).
+    </div>
+
+    <!-- Area Cards Grid -->
+    <section class="areas-grid" id="areasGrid"></section>
+
+    <!-- All Recent Reports Feed -->
+    <section class="feed-section">
+      <div class="feed-header">
+        <h2>Live Complaints & Reports Log</h2>
+        <span class="mono feed-count" id="totalReportsBadge">0 Total Reports</span>
+      </div>
+      <div id="recentReportsList" class="reports-feed"></div>
+    </section>
+  </main>
+
+  <!-- Submit Report Modal -->
+  <div class="modal-backdrop" id="reportModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>Submit Waterlogging Report</h2>
+        <button id="closeModalBtn" class="close-btn">&times;</button>
+      </div>
+      <form id="reportForm">
+        <div class="form-group">
+          <label for="reporterName">Your Name</label>
+          <input type="text" id="reporterName" placeholder="e.g. Ali Khan" required />
+        </div>
+
+        <div class="form-group">
+          <label for="areaSelect">Select Area</label>
+          <select id="areaSelect" required></select>
+        </div>
+
+        <div class="form-group">
+          <label for="waterLevel">Water Level / Hazard</label>
+          <select id="waterLevel" required>
+            <option value="Ankle Deep">Ankle Deep (Drive Slow)</option>
+            <option value="Knee Deep">Knee Deep (Bikes Avoid)</option>
+            <option value="Bumper Deep">Bumper Deep (Cars Stuck)</option>
+            <option value="Open Manhole">Open Manhole / Electric Hazard</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="reportComment">Comment / Exact Spot Details</label>
+          <textarea id="reportComment" rows="3" placeholder="e.g. Nursery flyover ke neeche paani khara hai, bike mat layein..." required></textarea>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" id="cancelModalBtn" class="btn-ghost">Cancel</button>
+          <button type="submit" class="btn-primary">Confirm & Submit</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- View Area Reports Modal -->
+  <div class="modal-backdrop" id="viewReportsModal">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <div>
+          <h2 id="viewModalTitle">Area Reports</h2>
+          <p class="subtitle" id="viewModalSubtitle">Verified user complaints saved in localStorage</p>
+        </div>
+        <button id="closeViewModalBtn" class="close-btn">&times;</button>
+      </div>
+      <div id="areaReportsContainer" class="reports-list"></div>
+      <div class="modal-actions">
+        <button type="button" id="addReportFromViewBtn" class="btn-primary">+ Add Report Here</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin Login Modal -->
+  <div class="modal-backdrop" id="adminLoginModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2>Admin Access</h2>
+          <p class="subtitle">Demo password: <code class="mono">admin123</code></p>
+        </div>
+        <button id="closeAdminLoginBtn" class="close-btn">&times;</button>
+      </div>
+      <form id="adminLoginForm">
+        <div class="form-group">
+          <label for="adminPassword">Enter Admin Password</label>
+          <input type="password" id="adminPassword" placeholder="admin123" required />
+        </div>
+        <div class="modal-actions">
+          <button type="button" id="cancelAdminLoginBtn" class="btn-ghost">Cancel</button>
+          <button type="submit" class="btn-primary">Unlock Dashboard</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Admin Control Panel Modal -->
+  <div class="modal-backdrop" id="adminPanelModal">
+    <div class="modal-card modal-xl">
+      <div class="modal-header">
+        <div>
+          <h2>Admin Control Center</h2>
+          <p class="subtitle">Approve pending reports, manage areas, and mark zones safe</p>
+        </div>
+        <button id="closeAdminPanelBtn" class="close-btn">&times;</button>
+      </div>
+
+      <div class="admin-scroll">
+        <!-- Admin Overview Metrics -->
+        <div class="admin-metrics">
+          <div class="admin-metric-box">
+            <span class="stat-label">Total Areas</span>
+            <strong class="mono" id="adminStatAreas">0</strong>
+          </div>
+          <div class="admin-metric-box">
+            <span class="stat-label">Total Complaints</span>
+            <strong class="mono" id="adminStatReports">0</strong>
+          </div>
+          <div class="admin-metric-box">
+            <span class="stat-label">High Alert Zones</span>
+            <strong class="mono" style="color: var(--alert);" id="adminStatAlerts">0</strong>
+          </div>
+        </div>
+
+        <!-- Add New Area -->
+        <div class="admin-section">
+          <h3>Add New Karachi Area</h3>
+          <form id="addAreaForm" class="admin-inline-form">
+            <input type="text" id="newAreaName" placeholder="Area name (e.g. DHA Phase 6)" required />
+            <input type="text" id="newAreaZone" placeholder="District (e.g. South District)" required />
+            <button type="submit" class="btn-primary">+ Add Area</button>
+          </form>
+        </div>
+
+        <!-- Manage Areas -->
+        <div class="admin-section">
+          <h3>Manage Areas Status</h3>
+          <div id="adminAreasList" class="admin-list"></div>
+        </div>
+
+        <!-- Moderate All Complaints -->
+        <div class="admin-section">
+          <h3>Moderate User Complaints (Pending First)</h3>
+          <div id="adminComplaintsList" class="admin-list"></div>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" id="adminLogoutBtn" class="btn-ghost">Lock Admin</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast"></div>
+
+  <footer class="container footer">
+    <p>Built by <strong>Wasay Ali</strong> · SMIT Modern Web & App Development Hackathon</p>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>
